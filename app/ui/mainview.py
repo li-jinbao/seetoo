@@ -10,8 +10,8 @@
 import json
 import os.path
 
-from PyQt5.QtCore import pyqtSignal, QUrl, Qt, QThread, QSize
-from PyQt5.QtGui import QPixmap, QFont, QDesktopServices, QIcon
+from PyQt5.QtCore import pyqtSignal, QSize
+from PyQt5.QtGui import QPixmap, QIcon
 from PyQt5.QtWidgets import QMainWindow, QLabel, QListWidgetItem, QMessageBox
 
 from app import config
@@ -19,9 +19,7 @@ from app.DataBase import msg_db, misc_db, micro_msg_db, hard_link_db, close_db
 from app.ui.Icon import Icon
 from . import mainwindow
 from .chat import ChatWindow
-from .contact import ContactWindow
 from .tool.tool_window import ToolWindow
-from ..DataBase.output_pc import Output
 from ..person import MePC
 
 # 美化样式表
@@ -39,18 +37,28 @@ QMenu::item:selected {
       color: black;
       background: rgb(230, 235, 240);
 }
-/*设置左侧选项的最小最大宽度,文字颜色和背景颜色*/
-QListWidget {
-    min-width: 120px;
-    max-width: 380px;
-    color: black;
-    border:none;
-}
-QListWidget::item{
+#frame_info {
     min-width: 80px;
-    max-width: 380px;
+    max-width: 80px;
+}
+#frame_info QListWidget {
+    min-width: 80px;
+    max-width: 80px;
+    color: black;
+    border: none;
+}
+#frame_info QListWidget::item {
+    min-width: 80px;
+    max-width: 80px;
     min-height: 60px;
     max-height: 60px;
+}
+QListWidget {
+    color: black;
+    border: none;
+}
+QListWidget::item {
+    padding: 0px;
 }
 QListWidget::item:hover {
     background: rgb(230, 235, 240);
@@ -86,7 +94,10 @@ class MainWinController(QMainWindow, mainwindow.Ui_MainWindow):
         self.setStyleSheet(Stylesheet)
         self.listWidget.clear()
         self.resize(QSize(800, 600))
-        self.action_desc.triggered.connect(self.about)
+        self.menuBar().hide()
+        self.myavatar.setText("")
+        self.myavatar.setScaledContents(True)
+        self.myavatar.setPixmap(QPixmap(Icon.Default_avatar_path))
         self.load_flag = False
         self.load_data()
         self.load_num = 0
@@ -95,68 +106,39 @@ class MainWinController(QMainWindow, mainwindow.Ui_MainWindow):
         self.label.setPixmap(QPixmap(':/icons/icons/loading.svg'))
 
     def load_data(self, flag=True):
+        wxid = ""
+        dic = {}
         if os.path.exists('./app/data/info.json'):
             with open('./app/data/info.json', 'r', encoding='utf-8') as f:
                 dic = json.loads(f.read())
-                wxid = dic.get('wxid')
-                if wxid:
-                    me = MePC()
-                    me.wxid = dic.get('wxid')
-                    me.name = dic.get('name')
-                    me.mobile = dic.get('mobile')
-                    me.wx_dir = dic.get('wx_dir')
-                    self.set_my_info(wxid)
-                    self.load_flag = True
-        else:
-            QMessageBox.information(
-                self,
-                '温馨提示',
-                '点击 工具->获取信息 重启后可以显示本人头像哦'
-            )
+                wxid = dic.get('wxid') or ""
+        if wxid:
+            me = MePC()
+            me.wxid = wxid
+            me.name = dic.get('name')
+            me.mobile = dic.get('mobile')
+            me.wx_dir = dic.get('wx_dir')
+            self.load_flag = True
+            self.set_my_info(wxid)
 
     def init_ui(self):
-        self.menu_output.setIcon(Icon.Output)
-        self.action_output_CSV.setIcon(Icon.ToCSV)
-        self.action_output_CSV.triggered.connect(self.output)
-        self.action_output_contacts.setIcon(Icon.Output)
-        self.action_output_contacts.triggered.connect(self.output)
-        self.action_desc.setIcon(Icon.Help_Icon)
-        self.action_help_contact.triggered.connect(
-            lambda: QDesktopServices.openUrl(QUrl("https://blog.lc044.love/post/5")))
-        self.action_help_chat.triggered.connect(
-            lambda: QDesktopServices.openUrl(QUrl("https://blog.lc044.love/post/5")))
-        self.action_help_decrypt.triggered.connect(
-            lambda: QDesktopServices.openUrl(QUrl("https://blog.lc044.love/post/4")))
         self.listWidget.setVisible(False)
         self.stackedWidget.setVisible(False)
         self.listWidget.currentRowChanged.connect(self.setCurrentIndex)
-        tool_item = QListWidgetItem(Icon.Tool_Icon, '工具', self.listWidget)
-        chat_item = QListWidgetItem(Icon.Chat_Icon, '聊天', self.listWidget)
-        contact_item = QListWidgetItem(Icon.Contact_Icon, '好友', self.listWidget)
-        myinfo_item = QListWidgetItem(Icon.Home_Icon, '我的', self.listWidget)
+        QListWidgetItem(Icon.Tool_Icon, '工具', self.listWidget)
+        QListWidgetItem(Icon.Chat_Icon, '聊天', self.listWidget)
         tool_window = ToolWindow()
         tool_window.get_info_signal.connect(self.set_my_info)
         tool_window.decrypt_success_signal.connect(self.decrypt_success)
         tool_window.load_finish_signal.connect(self.loading)
         self.stackedWidget.addWidget(tool_window)
         self.chat_window = ChatWindow()
-        # chat_window = QWidget()
         self.stackedWidget.addWidget(self.chat_window)
-        self.contact_window = ContactWindow()
-        self.stackedWidget.addWidget(self.contact_window)
-        label = QLabel('该功能暂不支持哦')
-        label.setFont(QFont("微软雅黑", 50))
-        label.setAlignment(Qt.AlignCenter)
-        self.stackedWidget.addWidget(label)
-        tool_window.load_finish_signal.connect(self.loading)
-        self.statusbar.showMessage('聊天窗口上划到顶部会加载新的聊天记录\n一次不行那就多来几次')
-        self.contact_window.load_finish_signal.connect(self.loading)
+        self.statusbar.showMessage(f"{config.app_name}  ·  {config.author}    聊天窗口上划到顶部会加载更早的记录")
         self.chat_window.load_finish_signal.connect(self.loading)
 
     def setCurrentIndex(self, row):
         self.stackedWidget.setCurrentIndex(row)
-        if row == 2:
-            self.stackedWidget.currentWidget().show_contacts()
         if row == 1:
             self.stackedWidget.currentWidget().show_chats()
 
@@ -168,24 +150,30 @@ class MainWinController(QMainWindow, mainwindow.Ui_MainWindow):
         self.stackedWidget.addWidget(window)
 
     def set_my_info(self, wxid):
-        self.avatar = QPixmap()
+        if not wxid:
+            return
+        me = MePC()
+        me.wxid = wxid
+        self.myavatar.setText("")
+        self.myavatar.setScaledContents(True)
+        img_bytes = None
         try:
+            misc_db.init_database()
             img_bytes = misc_db.get_avatar_buffer(wxid)
-        except :
-            QMessageBox.critical(self, "数据库错误", "请重启微信后重试")
-            import shutil
-            shutil.rmtree('./app/Database/Msg')
-            return
+        except Exception:
+            img_bytes = None
         if not img_bytes:
+            self.myavatar.setPixmap(QPixmap(Icon.Default_avatar_path))
             return
-        if img_bytes[:4] == b'\x89PNG':
+        self.avatar = QPixmap()
+        if img_bytes[:8] == b'\x89PNG\r\n\x1a\n':
             self.avatar.loadFromData(img_bytes, format='PNG')
         else:
-            self.avatar.loadFromData(img_bytes, format='jfif')
-        self.avatar.scaled(60, 60)
-        me = MePC()
+            self.avatar.loadFromData(img_bytes)
+        if self.avatar.isNull():
+            self.myavatar.setPixmap(QPixmap(Icon.Default_avatar_path))
+            return
         me.set_avatar(img_bytes)
-        self.myavatar.setScaledContents(True)
         self.myavatar.setPixmap(self.avatar)
 
     def stop_loading(self, a0):
@@ -206,30 +194,6 @@ class MainWinController(QMainWindow, mainwindow.Ui_MainWindow):
                 self.listWidget.setCurrentRow(0)
                 self.stackedWidget.setCurrentIndex(0)
 
-    def output(self):
-        if self.sender() == self.action_output_CSV:
-            self.outputThread = Output(None, type_=Output.CSV_ALL)
-            self.outputThread.okSignal.connect(
-                lambda x: self.message('聊天记录导出成功'))
-            self.outputThread.start()
-        elif self.sender() == self.action_output_contacts:
-            self.outputThread = Output(None, type_=Output.CONTACT_CSV)
-            self.outputThread.okSignal.connect(
-                lambda x: self.message('联系人导出成功'))
-            self.outputThread.start()
-
-    def message(self, msg):
-        QMessageBox.about(self, "提醒", msg)
-
-    def about(self):
-        """
-        关于
-        """
-        QMessageBox.about(self, "关于",
-                          f'''版本：{config.version}<br>QQ交流群:{config.contact},加群要求请阅读文档<br>地址：<a href='https://github.com/LC044/WeChatMsg'>https://github.com/LC044/WeChatMsg</a><br>新特性:<br>{''.join(['' + i for i in config.description])}
-                            '''
-                          )
-
     def decrypt_success(self):
         QMessageBox.about(self, "解密成功", "请重新启动")
         self.close()
@@ -244,30 +208,8 @@ class MainWinController(QMainWindow, mainwindow.Ui_MainWindow):
             event.accept()
         else:
             event.ignore()
+
     def close(self) -> bool:
         close_db()
         super().close()
-        self.contact_window.close()
         self.exitSignal.emit(True)
-
-
-class LoadWindowThread(QThread):
-    okSignal = pyqtSignal(bool)
-
-    def __init__(self):
-        super().__init__()
-        self.num = 0
-
-    def loading(self):
-        self.num += 1
-        print('加载一个了')
-        if self.num == 2:
-            self.okSignal.emit(True)
-
-    def run(self):
-        self.chat_window = ChatWindow()
-        self.contact_window = ContactWindow()
-        self.contact_window.load_finish_signal.connect(self.loading)
-        self.chat_window.load_finish_signal.connect(self.loading)
-        print('加载完成')
-        self.okSignal.emit(True)

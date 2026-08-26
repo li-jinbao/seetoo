@@ -156,11 +156,21 @@ class tencent_struct:
 
 
 def parseBytes(content: bytes):
+    if not content:
+        return {}
     try:
-        bytesExtra = tencent_struct().get_bytesExta_Content(content)
-        return bytesExtra
-    except:
-        pass
+        return tencent_struct().get_bytesExta_Content(content) or {}
+    except Exception:
+        return {}
+
+
+def _iter_path_infos(bytes_extra):
+    parsed = parseBytes(bytes_extra)
+    items = parsed.get(3) if isinstance(parsed, dict) else None
+    if not items:
+        return
+    for msginfo in items:
+        yield msginfo
 
 
 def singleton(cls):
@@ -249,42 +259,50 @@ class HardLink:
             video_db_lock.release()
 
     def get_image(self, content, bytesExtra, thumb=False):
-        bytesDict = parseBytes(bytesExtra)
-        for msginfo in bytesDict[3]:
-            if msginfo[1][1][1] == (3 if thumb else 4):
-                pathh = msginfo[1][2][1] # wxid\FileStorage\...
-                pathh = "\\".join(pathh.split('\\')[1:])
-                return pathh
+        want = 3 if thumb else 4
+        for msginfo in _iter_path_infos(bytesExtra):
+            try:
+                if msginfo[1][1][1] == want:
+                    pathh = msginfo[1][2][1]  # wxid\FileStorage\...
+                    return "\\".join(pathh.split('\\')[1:])
+            except (TypeError, KeyError, IndexError):
+                continue
         md5 = get_md5_from_xml(content)
         if not md5:
             return None
-        result = self.get_image_by_md5(binascii.unhexlify(md5))
-
+        try:
+            result = self.get_image_by_md5(binascii.unhexlify(md5))
+        except (binascii.Error, TypeError, ValueError):
+            return None
         if result:
             dir1 = result[3]
             dir2 = result[4]
             data_image = result[2]
             dir0 = 'Thumb' if thumb else 'Image'
-            dat_image = os.path.join(root_path, dir1, dir0, dir2, data_image)
-            return dat_image
+            return os.path.join(root_path, dir1, dir0, dir2, data_image)
+        return None
 
     def get_video(self, content, bytesExtra, thumb=False):
-        bytesDict = parseBytes(bytesExtra)
-        for msginfo in bytesDict[3]:
-            if msginfo[1][1][1] == (3 if thumb else 4):
-                pathh = msginfo[1][2][1] # wxid\FileStorage\...
-                pathh = "\\".join(pathh.split('\\')[1:])
-                return pathh
+        want = 3 if thumb else 4
+        for msginfo in _iter_path_infos(bytesExtra):
+            try:
+                if msginfo[1][1][1] == want:
+                    pathh = msginfo[1][2][1]  # wxid\FileStorage\...
+                    return "\\".join(pathh.split('\\')[1:])
+            except (TypeError, KeyError, IndexError):
+                continue
         md5 = get_md5_from_xml(content, type_='video')
         if not md5:
             return None
-        result = self.get_video_by_md5(binascii.unhexlify(md5))
+        try:
+            result = self.get_video_by_md5(binascii.unhexlify(md5))
+        except (binascii.Error, TypeError, ValueError):
+            return None
         if result:
             dir2 = result[3]
             data_image = result[2].split('.')[0] + '.jpg' if thumb else result[2]
-            # dir0 = 'Thumb' if thumb else 'Image'
-            dat_image = os.path.join(video_root_path, dir2, data_image)
-            return dat_image
+            return os.path.join(video_root_path, dir2, data_image)
+        return None
 
     def close(self):
         if self.open_flag:

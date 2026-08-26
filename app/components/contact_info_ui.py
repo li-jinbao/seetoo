@@ -47,17 +47,16 @@ class ContactQListWidgetItem(QListWidgetItem):
         self.nameLabel = QLabel(self.widget)
         self.nameLabel.setText(name)
         # 用来显示avator(图像)
-        self.avatorLabel = CAvatar(parent=self.widget, shape=CAvatar.Rectangle, size=QSize(60, 60),
+        self.avatorLabel = CAvatar(parent=self.widget, shape=CAvatar.Rectangle, size=QSize(40, 40),
                                    url=url, img_bytes=img_bytes)
-        # 设置布局用来对nameLabel和avatorLabel进行布局
         hbox = QHBoxLayout()
+        hbox.setContentsMargins(4, 4, 8, 4)
+        hbox.setSpacing(8)
         hbox.addWidget(self.avatorLabel)
         hbox.addWidget(self.nameLabel)
         hbox.addStretch(1)
-        # 设置widget的布局
         self.widget.setLayout(hbox)
         self.widget.setStyleSheet(Stylesheet)
-        # 设置自定义的QListWidgetItem的sizeHint，不然无法显示
         self.setSizeHint(self.widget.sizeHint())
 
     def select(self):

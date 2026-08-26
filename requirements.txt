@@ -7,7 +7,7 @@ silk-python
 pyaudio
 fuzzywuzzy
 python-Levenshtein
-Pillow==10.1.0
+Pillow>=11.0.0
 requests
 flask==3.0.0
 pyecharts==2.0.1
@@ -17,3 +17,8 @@ protobuf==4.25.1
 soupsieve==2.5
 lz4==4.3.2
 pilk==0.2.4
+zstandard
+
+
+
+#.venv\Scripts\Activate.ps1

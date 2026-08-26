@@ -1,5 +1,6 @@
 import csv
 import html
+import json
 import os
 from re import findall
 from PyQt5.QtCore import pyqtSignal, QThread
@@ -17,6 +18,16 @@ from ..util.compress_content import parser_reply
 from ..util.emoji import get_emoji
 
 os.makedirs('./data/聊天记录', exist_ok=True)
+
+
+def _own_wxid():
+    for p in ('./app/data/info.json', './info.json'):
+        try:
+            with open(p, encoding='utf-8') as f:
+                return json.load(f).get('wxid') or ''
+        except Exception:
+            continue
+    return ''
 
 
 def makedirs(path):
@@ -84,20 +95,12 @@ class Output(QThread):
                                                "csv files (*.csv);;all files(*.*)")
         if not filename[0]:
             return
-        filename = filename[0]
-        # columns = ["用户名", "消息内容", "发送时间", "发送状态", "消息类型", "isSend", "msgId"]
-        columns = ['localId', 'TalkerId', 'Type', 'SubType',
-                   'IsSender', 'CreateTime', 'Status', 'StrContent',
-                   'StrTime', 'Remark', 'NickName', 'Sender']
-
-        packagemsg = PackageMsg()
-        messages = packagemsg.get_package_message_all()
-        # 写入CSV文件
-        with open(filename, mode='w', newline='', encoding='utf-8') as file:
-            writer = csv.writer(file)
-            writer.writerow(columns)
-            # 写入数据
-            writer.writerows(messages)
+        from app.export.csv_export import export_csv
+        try:
+            export_csv(filename[0], own_wxid=_own_wxid())
+        except Exception as e:
+            print(e)
+            return
         self.okSignal.emit(1)
 
     def contact_to_csv(self):
@@ -105,17 +108,8 @@ class Output(QThread):
                                                "csv files (*.csv);;all files(*.*)")
         if not filename[0]:
             return
-        filename = filename[0]
-        # columns = ["用户名", "消息内容", "发送时间", "发送状态", "消息类型", "isSend", "msgId"]
-        columns = ['UserName', 'Alias', 'Type', 'Remark', 'NickName', 'PYInitial', 'RemarkPYInitial', 'smallHeadImgUrl',
-                   'bigHeadImgUrl']
-        contacts = micro_msg_db.get_contact()
-        # 写入CSV文件
-        with open(filename, mode='w', newline='', encoding='utf-8') as file:
-            writer = csv.writer(file)
-            writer.writerow(columns)
-            # 写入数据
-            writer.writerows(contacts)
+        from app.export.csv_export import export_contacts_csv
+        export_contacts_csv(filename[0])
         self.okSignal.emit(1)
 
     def run(self):
@@ -202,9 +196,10 @@ class ChildThread(QThread):
             str_content = escape_js_and_html(str_content)
             image_path = hard_link_db.get_image(str_content, BytesExtra, thumb=False)
             image_thumb_path = hard_link_db.get_image(str_content, BytesExtra, thumb=True)
-            if not os.path.exists(os.path.join(MePC().wx_dir, image_path)):
+            wx_dir = MePC().wx_dir or ""
+            if not image_path or not os.path.exists(os.path.join(wx_dir, image_path)):
                 image_path = None
-            if not os.path.exists(os.path.join(MePC().wx_dir, image_thumb_path)):
+            if not image_thumb_path or not os.path.exists(os.path.join(wx_dir, image_thumb_path)):
                 image_thumb_path = None
             if image_path is None and image_thumb_path is not None:
                 image_path = image_thumb_path
@@ -408,23 +403,13 @@ class ChildThread(QThread):
     def to_csv(self):
         origin_docx_path = f"{os.path.abspath('.')}/data/聊天记录/{self.contact.remark}"
         os.makedirs(origin_docx_path, exist_ok=True)
-        filename = f"{os.path.abspath('.')}/data/聊天记录/{self.contact.remark}/{self.contact.remark}_utf8.csv"
-        # columns = ["用户名", "消息内容", "发送时间", "发送状态", "消息类型", "isSend", "msgId"]
-        columns = ['localId', 'TalkerId', 'Type', 'SubType',
-                   'IsSender', 'CreateTime', 'Status', 'StrContent',
-                   'StrTime']
-        messages = msg_db.get_messages(self.contact.wxid)
-        # 写入CSV文件
-        with open(filename, mode='w', newline='', encoding='utf-8') as file:
-            writer = csv.writer(file)
-            writer.writerow(columns)
-            # 写入数据
-            writer.writerows(messages)
-        # with open(filename, mode='r', newline='', encoding='utf-8') as file:
-        #     content = file.read()
-        # filename = f"{os.path.abspath('.')}/data/聊天记录/{self.contact.remark}/{self.contact.remark}_gbk.csv"
-        # with open(filename, mode='w', newline='', encoding='gbk') as file:
-        #     file.write(content.encode('utf-8', errors='ignore').decode('gbk', errors='ignore'))
+        filename = f"{os.path.abspath('.')}/data/聊天记录/{self.contact.remark}/{self.contact.remark}.csv"
+        from app.export.csv_export import export_csv
+        try:
+            export_csv(filename, username=self.contact.wxid, own_wxid=_own_wxid())
+        except Exception as e:
+            print(e)
+            return
         self.okSignal.emit('ok')
 
     def to_html_(self):

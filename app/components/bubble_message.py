@@ -126,6 +126,9 @@ class ImageMessage(QLabel):
             self.image_path = image
         elif isinstance(image, QPixmap):
             pixmap = image
+        if pixmap is None or pixmap.isNull() or pixmap.width() <= 0 or pixmap.height() <= 0:
+            pixmap = QPixmap(16, 16)
+            pixmap.fill(QColor('#dddddd'))
         self.set_image(pixmap)
         if image_link:
             self.image_path = image_link

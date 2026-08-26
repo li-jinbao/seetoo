@@ -65,11 +65,15 @@ def get_info_without_key(h_process, address, n_size=64):
     return text.strip() if text.strip() != "" else "None"
 
 
-def pattern_scan_all(handle, pattern, *, return_multiple=False, find_num=100):
+def pattern_scan_all(handle, pattern, *, return_multiple=False, find_num=100, literal=False):
     next_region = 0
     found = []
     user_space_limit = 0x7FFFFFFF0000 if sys.maxsize > 2 ** 32 else 0x7fff0000
+    # pymem 把 pattern 当正则。二进制密钥/指针必须 literal=True，否则 [ ( . 会编译失败或误匹配
+    if literal and isinstance(pattern, (bytes, bytearray, memoryview)):
+        pattern = re.escape(bytes(pattern))
     while next_region < user_space_limit:
+        prev_region = next_region
         try:
             next_region, page_found = pymem.pattern.scan_pattern_page(
                 handle,
@@ -79,7 +83,10 @@ def pattern_scan_all(handle, pattern, *, return_multiple=False, find_num=100):
             )
         except Exception as e:
             print(e)
-            break
+            next_region = prev_region + 0x10000 if next_region <= prev_region else next_region
+            if next_region <= prev_region:
+                break
+            continue
         if not return_multiple and page_found:
             return page_found
         if page_found:
@@ -249,13 +256,12 @@ def read_info(version_list, is_logging=False):
 
         bias_list = version_list.get(tmp_rd['version'], None)
         if not isinstance(bias_list, list) or len(bias_list) <= 4:
-            error = f"[-] WeChat Current Version Is Not Supported(maybe not get account,mobile,name,mail)"
+            error = f"[-] WeChat version {tmp_rd['version']} not in offset table; skip nickname/phone, still try key"
             if is_logging: print(error)
             tmp_rd['account'] = "None"
             tmp_rd['mobile'] = "None"
             tmp_rd['name'] = "None"
             tmp_rd['mail'] = "None"
-            return -2
         else:
             name_baseaddr = wechat_base_address + bias_list[0]
             account__baseaddr = wechat_base_address + bias_list[1]
